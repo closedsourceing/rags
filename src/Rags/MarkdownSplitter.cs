@@ -13,10 +13,10 @@ public static partial class MarkdownSplitter
             throw new DirectoryNotFoundException($"The folder '{folder}' does not exist.");
 
         return Directory.EnumerateFiles(folder, "*.md", SearchOption.AllDirectories)
-                .Select(file => (File: file, Path: Path.GetRelativePath(folder, file).Replace('\\', '/')))
-                .OrderBy(f => f.Path, StringComparer.Ordinal)
-                .SelectMany(f => Split(f.Path, File.ReadAllText(f.File)))
-                .ToList();
+            .Select(file => (File: file, Path: Path.GetRelativePath(folder, file).Replace('\\', '/')))
+            .OrderBy(f => f.Path, StringComparer.Ordinal)
+            .SelectMany(f => Split(f.Path, File.ReadAllText(f.File)))
+            .ToList();
     }
 
     public static IReadOnlyList<Passage> Split(string path, string markdown)
