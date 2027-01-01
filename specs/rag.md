@@ -10,9 +10,9 @@ kinds of search can be swapped and compared, because all of them implement `ISea
 
 ## Acceptance criteria
 For every search, and for the answers made from it:
-- **AC1** A Markdown file is split at its headings. Each passage keeps its file path and heading.
+- **AC1** A Markdown file is split at its headings. Each passage keeps its file path and heading. Tables: see [table-rows.md](table-rows.md).
 - **AC2** A section longer than 200 words is split into passages of at most 200 words. No word is lost.
-- **AC3** A search returns every passage that matches, best match first. Equal scores are ordered by path, then position. The model gets at most the first 5.
+- **AC3** A search returns every passage that matches, best match first. Equal scores are ordered by path, then position. The model gets at most the first 12 (see [table-rows.md](table-rows.md)).
 - **AC4** A search with nothing in common with the documents returns nothing.
 - **AC5** When the search returns nothing, the result is "not found" and the model is not called.
 - **AC6** The model receives only the question, the fixed instructions and the found passages, each with a number.

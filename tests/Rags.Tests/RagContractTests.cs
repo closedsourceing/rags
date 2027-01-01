@@ -48,22 +48,21 @@ public class RagContractTests
         Assert.Equal([Returns, Shipping], await search.SearchAsync(Question));
     }
 
-    [Theory(DisplayName = "AC3 All matches are returned, equal scores by path, then position, and the model gets 5"), MemberData(nameof(Kinds))]
+    [Theory(DisplayName = "AC3 AC42 All matches are returned, equal scores by path, then position, and the model gets 12"), MemberData(nameof(Kinds))]
     public async Task All_matches_in_a_fixed_order(string kind)
     {
         Passage P(string path, int position) => new(path, "Lamp", position, "A lamp.");
-        Passage[] passages = [P("b.md", 1), P("c.md", 0), P("b.md", 0), P("a.md", 2), P("a.md", 10), P("c.md", 1)];
-        var chat = new ScriptedChat("A lamp [5].");
+        Passage[] expected = [.. Enumerable.Range(0, 11).Select(i => P("a.md", i)), P("b.md", 0), P("b.md", 1)];
+        var passages = expected.Reverse().ToList();
+        var chat = new ScriptedChat("A lamp [12].");
 
-        Assert.Equal(
-            [P("a.md", 2), P("a.md", 10), P("b.md", 0), P("b.md", 1), P("c.md", 0), P("c.md", 1)],
-            await (await CreateSearch(kind, passages)).SearchAsync("lamp"));
+        Assert.Equal(expected, await (await CreateSearch(kind, passages)).SearchAsync("lamp"));
 
         var answer = Assert.IsType<RagResult.Answered>(await (await CreateRag(kind, passages, chat)).AskAsync("lamp"));
-        Assert.Equal([new Source(5, P("c.md", 0))], answer.Sources);
+        Assert.Equal([new Source(12, P("b.md", 0))], answer.Sources);
         var prompt = Assert.Single(chat.Calls)[1].Text;
-        Assert.Contains("Passage [5]", prompt);
-        Assert.DoesNotContain("Passage [6]", prompt);
+        Assert.Contains("Passage [12]", prompt);
+        Assert.DoesNotContain("Passage [13]", prompt);
     }
 
     [Theory(DisplayName = "AC4 AC5 Nothing in common: not found, and the model is not called"), MemberData(nameof(Kinds))]
