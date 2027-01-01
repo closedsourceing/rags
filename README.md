@@ -46,7 +46,7 @@ export RAG_EMBEDDING_MODEL=models/onnx
 dotnet run --project src/Rags.Cli -- ./docs "Where do I leave my car?" vector
 ```
 
-It also works with `hybrid` and `postgres`. Check the licence of the model before you use it
+It also works with `hybrid` and `postgres`. In our experiment, `hybrid` with this model gave the best answers. Check the licence of the model before you use it
 in a product: we have not done that.
 
 ### With PostgreSQL
@@ -75,7 +75,9 @@ It is one of three:
 
 - The passages that are found go to the model provider. Use only files that may be sent there.
 - The code checks that a cited passage exists, not that it supports the sentence.
-- Answer quality with a real model: not run.
+- Answers from a real model were tried once, in a small experiment: 69 of 75 were right, and the
+  others said "not found" ([how, and how far to trust it](specs/table-rows.md#what-an-experiment-showed)).
+  No person has judged them. Test it with your own documents before you rely on it.
 
 ## Add a search
 

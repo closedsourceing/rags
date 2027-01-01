@@ -6,7 +6,7 @@ namespace Rags;
 /// <summary>Searches first, then lets a model answer from what was found, and checks its citations.</summary>
 public sealed partial class SearchRag(ISearch search, IChatClient chat) : IRag
 {
-    public const int MaxPassages = 5;
+    public const int MaxPassages = 12;
 
     private const string NoAnswer = "NOT_FOUND";
 

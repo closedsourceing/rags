@@ -66,6 +66,20 @@ public class PostgresSearchTests
         Assert.Empty(await search.SearchAsync("chair"));
     }
 
+    [PostgresFact(DisplayName = "AC43 After a change of the splitting, an update replaces the old passages")]
+    public async Task Replaces_old_passages()
+    {
+        const string table = "| Item | Price |\n|---|---|\n| Lamp | 30 |\n| Chair | 50 |";
+        var search = Open(TestDatabase.NewCollection());
+        await search.UpdateAsync([new Passage("a.md", "Prices", 0, table)]);
+
+        await search.UpdateAsync(MarkdownSplitter.Split("a.md", $"# Prices\n{table}"));
+
+        var found = await search.SearchAsync("price of a lamp");
+        Assert.Equal(2, found.Count);
+        Assert.Equal("| Item | Price |\n| Lamp | 30 |", found[0].Text);
+    }
+
     [PostgresFact(DisplayName = "AC22 Collections do not mix")]
     public async Task Collections_do_not_mix()
     {

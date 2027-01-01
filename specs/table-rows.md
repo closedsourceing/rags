@@ -1,6 +1,7 @@
 # Spec: find what stands in a table, and give the model more passages
 
-Status: **draft, not approved.** No code follows before the approval. Risk: medium (every search changes).
+Status: the owner approved this version, with AC39 to AC43, on 2027-01-01. AC32 to AC38 belonged
+to a spec that was dropped. Risk: medium (every search changes).
 
 ## Goal
 Questions whose answer stands in a table get an answer. Today a long table is one passage about
@@ -17,6 +18,7 @@ ten different things, so the search cannot place it, and the model never sees it
 
 ## Design
 - `MarkdownSplitter` recognises tables: a header row, a line of dashes, and the rows below it.
+  The line of dashes itself is left out. A table with more than 100 words in its header is read as text.
 - `SearchRag.MaxPassages` becomes 12.
 - The README recommends `hybrid` with the local model. `keyword` stays the default, because it
   needs no download.
