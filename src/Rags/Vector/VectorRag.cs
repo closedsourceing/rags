@@ -44,16 +44,16 @@ public sealed class VectorRag : SearchRag
             .Where(e => e.Score >= _embeddings.MinSimilarity));
     }
 
-    private static double Similarity(ReadOnlySpan<float> a, ReadOnlySpan<float> b)
-    {
-        if (a.Length != b.Length) throw new ArgumentException("The embeddings have different lengths.");
-        double dot = 0, lengthA = 0, lengthB = 0;
-        for (var i = 0; i < a.Length; i++)
+        private static double Similarity(ReadOnlySpan<float> a, ReadOnlySpan<float> b)
         {
-            dot += (double)a[i] * b[i];
-            lengthA += (double)a[i] * a[i];
-            lengthB += (double)b[i] * b[i];
+            if (a.Length != b.Length) throw new ArgumentException("The embeddings have different lengths.");
+            double dot = 0, lengthA = 0, lengthB = 0;
+            for (var i = 0; i < a.Length; i++)
+            {
+                dot += (double)a[i] * b[i];
+                lengthA += (double)a[i] * a[i];
+                lengthB += (double)b[i] * b[i];
+            }
+            return lengthA == 0 || lengthB == 0 ? 0 : dot / Math.Sqrt(lengthA * lengthB);
         }
-        return lengthA == 0 || lengthB == 0 ? 0 : dot / Math.Sqrt(lengthA * lengthB);
-    }
 }

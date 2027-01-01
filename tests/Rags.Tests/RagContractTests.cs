@@ -18,13 +18,13 @@ public class RagContractTests
 
     public static TheoryData<string> Kinds => new(AllKinds);
 
-    private static async Task<SearchRag> Create(string kind, IReadOnlyList<Passage> passages, IChatClient chat) => kind switch
-    {
-        "keyword" => new KeywordRag(passages, chat),
-        "vector" => await VectorRag.CreateAsync(passages, TrigramEmbeddingGenerator.Settings, chat),
-        "hybrid" => new HybridRag([await Create("keyword", passages, chat), await Create("vector", passages, chat)], chat),
-        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
-    };
+        private static async Task<SearchRag> Create(string kind, IReadOnlyList<Passage> passages, IChatClient chat) => kind switch
+        {
+            "keyword" => new KeywordRag(passages, chat),
+            "vector" => await VectorRag.CreateAsync(passages, TrigramEmbeddingGenerator.Settings, chat),
+            "hybrid" => new HybridRag([await Create("keyword", passages, chat), await Create("vector", passages, chat)], chat),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
 
     [Theory(DisplayName = "AC3 The best match comes first"), MemberData(nameof(Kinds))]
     public async Task Best_match_first(string kind)

@@ -10,3 +10,7 @@
 - Test names say the behaviour in words and start with the id of the criterion, such as AC1.
 - Tests need no key and no network.
 - Do not add a NuGet package unless the spec names it.
+- Indent private methods one level deeper than public ones. `dotnet format` undoes this, so
+  do not run it on whole files.
+- At most three parameters, not counting a `CancellationToken`. Put values that belong
+  together in a record.

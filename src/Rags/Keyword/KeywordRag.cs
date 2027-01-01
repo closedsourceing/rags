@@ -27,20 +27,20 @@ public sealed class KeywordRag : SearchRag
         return Task.FromResult(Order(scored));
     }
 
-    private static Entry CreateEntry(Passage passage)
-    {
-        var wordCounts = Words.Of(passage.SearchText).CountBy(word => word).ToDictionary();
-        return new Entry(passage, wordCounts, wordCounts.Values.Sum());
-    }
+        private static Entry CreateEntry(Passage passage)
+        {
+            var wordCounts = Words.Of(passage.SearchText).CountBy(word => word).ToDictionary();
+            return new Entry(passage, wordCounts, wordCounts.Values.Sum());
+        }
 
-    private double Score(string word, Entry entry)
-    {
-        if (!entry.WordCounts.TryGetValue(word, out var count)) return 0;
+        private double Score(string word, Entry entry)
+        {
+            if (!entry.WordCounts.TryGetValue(word, out var count)) return 0;
 
-        var passagesWithWord = _passagesWithWord[word];
-        var rarity = Math.Log(1 + (_index.Count - passagesWithWord + 0.5) / (passagesWithWord + 0.5));
-        return rarity * count * (K1 + 1) / (count + K1 * (1 - B + B * entry.Length / _averageLength));
-    }
+            var passagesWithWord = _passagesWithWord[word];
+            var rarity = Math.Log(1 + (_index.Count - passagesWithWord + 0.5) / (passagesWithWord + 0.5));
+            return rarity * count * (K1 + 1) / (count + K1 * (1 - B + B * entry.Length / _averageLength));
+        }
 
     private sealed record Entry(Passage Passage, Dictionary<string, int> WordCounts, int Length);
 }

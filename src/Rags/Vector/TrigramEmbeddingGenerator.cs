@@ -23,28 +23,28 @@ public sealed class TrigramEmbeddingGenerator : IEmbeddingGenerator<string, Embe
 
     public void Dispose() { }
 
-    private static float[] Embed(string text)
-    {
-        var vector = new float[Dimensions];
-        // Each word once: otherwise long texts are mostly "the" and "is".
-        foreach (var word in Words.Of(text).Distinct())
+        private static float[] Embed(string text)
         {
-            var padded = $" {word} ";
-            for (var i = 0; i + 3 <= padded.Length; i++)
+            var vector = new float[Dimensions];
+            // Each word once: otherwise long texts are mostly "the" and "is".
+            foreach (var word in Words.Of(text).Distinct())
             {
-                // The sign makes trigrams that share a place cancel out instead of adding up.
-                var hash = Hash(padded.AsSpan(i, 3));
-                vector[hash % Dimensions] += hash >> 31 == 0 ? 1 : -1;
+                var padded = $" {word} ";
+                for (var i = 0; i + 3 <= padded.Length; i++)
+                {
+                    // The sign makes trigrams that share a place cancel out instead of adding up.
+                    var hash = Hash(padded.AsSpan(i, 3));
+                    vector[hash % Dimensions] += hash >> 31 == 0 ? 1 : -1;
+                }
             }
+            return vector;
         }
-        return vector;
-    }
 
-    // FNV-1a. string.GetHashCode gives other values in each process.
-    private static uint Hash(ReadOnlySpan<char> text)
-    {
-        var hash = 2166136261u;
-        foreach (var c in text) hash = unchecked((hash ^ c) * 16777619u);
-        return hash;
-    }
+        // FNV-1a. string.GetHashCode gives other values in each process.
+        private static uint Hash(ReadOnlySpan<char> text)
+        {
+            var hash = 2166136261u;
+            foreach (var c in text) hash = unchecked((hash ^ c) * 16777619u);
+            return hash;
+        }
 }

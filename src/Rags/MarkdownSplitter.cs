@@ -53,27 +53,27 @@ public static partial class MarkdownSplitter
         }
     }
 
-    /// <summary>The marker of the code block that is open after this line, or null.</summary>
-    private static string? FenceAfter(string line, string? openFence)
-    {
-        var fence = Fence().Match(line);
-        if (!fence.Success) return openFence;
+        /// <summary>The marker of the code block that is open after this line, or null.</summary>
+        private static string? FenceAfter(string line, string? openFence)
+        {
+            var fence = Fence().Match(line);
+            if (!fence.Success) return openFence;
 
-        var marker = fence.Groups[1].Value;
-        if (openFence is null) return marker;
+            var marker = fence.Groups[1].Value;
+            if (openFence is null) return marker;
 
-        var closes = marker.StartsWith(openFence, StringComparison.Ordinal)
-            && string.IsNullOrWhiteSpace(fence.Groups[2].Value);
-        return closes ? null : openFence;
-    }
+            var closes = marker.StartsWith(openFence, StringComparison.Ordinal)
+                && string.IsNullOrWhiteSpace(fence.Groups[2].Value);
+            return closes ? null : openFence;
+        }
 
-    [GeneratedRegex(@"^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")]
-    private static partial Regex Heading();
+        [GeneratedRegex(@"^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")]
+        private static partial Regex Heading();
 
-    // After ``` no other ` may follow: ```like this``` is code in one line, and opens no block.
-    [GeneratedRegex(@"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$")]
-    private static partial Regex Fence();
+        // After ``` no other ` may follow: ```like this``` is code in one line, and opens no block.
+        [GeneratedRegex(@"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$")]
+        private static partial Regex Fence();
 
-    [GeneratedRegex(@"\S+")]
-    private static partial Regex Word();
+        [GeneratedRegex(@"\S+")]
+        private static partial Regex Word();
 }

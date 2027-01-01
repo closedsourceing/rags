@@ -57,28 +57,28 @@ public abstract partial class SearchRag(IChatClient chat) : IRag
             .Select(s => s.Passage)
             .ToList();
 
-    private static string Prompt(string question, IReadOnlyList<Passage> passages)
-    {
-        var numbered = passages.Select((passage, i) =>
-            $"Passage [{i + 1}] from {passage.Path}, \"{passage.Heading}\":\n{passage.Text}\n\n");
-        return string.Concat(numbered) + $"Question: {question}";
-    }
+        private static string Prompt(string question, IReadOnlyList<Passage> passages)
+        {
+            var numbered = passages.Select((passage, i) =>
+                $"Passage [{i + 1}] from {passage.Path}, \"{passage.Heading}\":\n{passage.Text}\n\n");
+            return string.Concat(numbered) + $"Question: {question}";
+        }
 
-    private static RagResult CheckCitations(string text, IReadOnlyList<Passage> passages)
-    {
-        var cited = Citation().Matches(text)
-            .SelectMany(match => match.Groups[1].Value.Split(','))
-            .Select(digits => int.TryParse(digits, out var number) ? number : 0) // too large: no such passage
-            .Distinct()
-            .Order()
-            .ToList();
+        private static RagResult CheckCitations(string text, IReadOnlyList<Passage> passages)
+        {
+            var cited = Citation().Matches(text)
+                .SelectMany(match => match.Groups[1].Value.Split(','))
+                .Select(digits => int.TryParse(digits, out var number) ? number : 0) // too large: no such passage
+                .Distinct()
+                .Order()
+                .ToList();
 
-        if (cited.Count == 0 || cited.Any(number => number < 1 || number > passages.Count))
-            return new RagResult.NotSupported();
+            if (cited.Count == 0 || cited.Any(number => number < 1 || number > passages.Count))
+                return new RagResult.NotSupported();
 
-        return new RagResult.Answered(text, cited.Select(number => new Source(number, passages[number - 1])).ToList());
-    }
+            return new RagResult.Answered(text, cited.Select(number => new Source(number, passages[number - 1])).ToList());
+        }
 
-    [GeneratedRegex(@"\[\s*([0-9]+(?:\s*,\s*[0-9]+)*)\s*\]")]
-    private static partial Regex Citation();
+        [GeneratedRegex(@"\[\s*([0-9]+(?:\s*,\s*[0-9]+)*)\s*\]")]
+        private static partial Regex Citation();
 }

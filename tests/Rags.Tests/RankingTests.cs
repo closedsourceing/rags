@@ -8,10 +8,10 @@ namespace Rags.Tests;
 /// <summary>What is special about each implementation.</summary>
 public class RankingTests
 {
-    private static Passage P(string path, string text) => new(path, "", 0, text);
+        private static Passage P(string path, string text) => new(path, "", 0, text);
 
-    private static Task<VectorRag> Trigrams(double minSimilarity, params Passage[] passages) =>
-        VectorRag.CreateAsync(passages, new(new TrigramEmbeddingGenerator(), minSimilarity), new ScriptedChat());
+        private static Task<VectorRag> Trigrams(double minSimilarity, params Passage[] passages) =>
+            VectorRag.CreateAsync(passages, new(new TrigramEmbeddingGenerator(), minSimilarity), new ScriptedChat());
 
     [Fact(DisplayName = "AC12 Keyword: a rare word counts more than a common one")]
     public async Task Rare_words_count_more()
