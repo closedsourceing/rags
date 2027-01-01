@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/Rags/Rags.csproj" />
+  <Project Path="src/Rags.Cli/Rags.Cli.csproj" />
+  <Project Path="tests/Rags.Tests/Rags.Tests.csproj" />
+</Solution>
