@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="src/Rags/Rags.csproj" />
+  <Project Path="src/Rags.Local/Rags.Local.csproj" />
   <Project Path="src/Rags.Postgres/Rags.Postgres.csproj" />
   <Project Path="src/Rags.Cli/Rags.Cli.csproj" />
   <Project Path="tests/Rags.Tests/Rags.Tests.csproj" />

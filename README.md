@@ -19,8 +19,8 @@ var result = await rag.AskAsync("When do I need a spec?");
 
 **The built-in embeddings compare spelling, not meaning.** They find "reservation" for
 "reserving", but not "vehicle" for "car", and in general they rank worse than keywords.
-They are there so that everything runs without a second provider. For real use, give
-`VectorSearch` or `PostgresSearch` other `EmbeddingSettings`: an `IEmbeddingGenerator` and a minimum similarity that fits it.
+They are there so that everything runs without a download. For real use, take a
+[local model](#with-embeddings-that-know-meaning), or any other `IEmbeddingGenerator`.
 
 ## Use it
 
@@ -31,6 +31,23 @@ dotnet run --project src/Rags.Cli -- ./docs "When do I need a spec?" hybrid
 ```
 
 Model ids: <https://platform.claude.com/docs/en/about-claude/models/overview>.
+
+### With embeddings that know meaning
+
+`all-MiniLM-L6-v2` is a small model, mainly for English. It runs on your machine, and sends
+nothing away. Download it once (80 MB, from the Chroma project), and check that the file is the right one:
+
+```bash
+curl -o model.tar.gz https://chroma-onnx-models.s3.amazonaws.com/all-MiniLM-L6-v2/onnx.tar.gz
+echo "913d7300ceae3b2dbc2c50d1de4baacab4be7b9380491c27fab7418616a16ec3  model.tar.gz" | sha256sum -c
+mkdir -p models && tar xzf model.tar.gz -C models
+
+export RAG_EMBEDDING_MODEL=models/onnx
+dotnet run --project src/Rags.Cli -- ./docs "Where do I leave my car?" vector
+```
+
+It also works with `hybrid` and `postgres`. Check the licence of the model before you use it
+in a product: we have not done that.
 
 ### With PostgreSQL
 
@@ -43,7 +60,8 @@ dotnet run --project src/Rags.Cli -- ./docs "When do I need a spec?" postgres
 ```
 
 Each run brings the table `rag_passages` up to date with the folder. The full text of the
-documents is stored there. Each folder is a collection of its own, and stays until somebody deletes it.
+documents is stored there. Each folder is a collection of its own, and each model makes
+another one. They stay until somebody deletes them.
 
 ### The result
 

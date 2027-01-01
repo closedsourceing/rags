@@ -5,6 +5,7 @@ using Npgsql;
 using Rags;
 using Rags.Hybrid;
 using Rags.Keyword;
+using Rags.Local;
 using Rags.Postgres;
 using Rags.Vector;
 
@@ -24,9 +25,12 @@ if (kind == "postgres" && database is null)
 try
 {
     var passages = MarkdownSplitter.ReadFolder(folder);
+    using var localModel = kind is "vector" or "hybrid" or "postgres" ? OpenLocalModel() : null;
+    var embeddings = localModel?.Settings ?? TrigramEmbeddingGenerator.Settings;
+
     var search = database is null
-        ? await CreateSearchAsync(kind, passages)
-        : await CreatePostgresSearchAsync(database, folder, passages);
+        ? await CreateSearchAsync(kind, passages, embeddings)
+        : await UpdateAsync(new PostgresSearch(database, embeddings, Collection(folder, localModel)), passages);
     if (search is null) return Fail($"There is no RAG called '{kind}'. {Usage}");
 
     using var chat = new AnthropicClient().AsIChatClient(model, defaultMaxOutputTokens: 16000);
@@ -34,17 +38,18 @@ try
     Console.Out.Write(Format(result));
     return result is RagResult.Answered ? 0 : 1;
 }
-catch (Exception e) when (e is IOException or UnauthorizedAccessException or AnthropicException or HttpRequestException or NpgsqlException)
+catch (Exception e) when (e is IOException or UnauthorizedAccessException or AnthropicException or HttpRequestException or NpgsqlException
+    or InvalidDataException)
 {
     return Fail(e.Message);
 }
 
-static async Task<ISearch?> CreateSearchAsync(string kind, IReadOnlyList<Passage> passages) => kind switch
+static async Task<ISearch?> CreateSearchAsync(
+    string kind, IReadOnlyList<Passage> passages, EmbeddingSettings embeddings) => kind switch
 {
     "keyword" => new KeywordSearch(passages),
-    "vector" => await VectorSearch.CreateAsync(passages, TrigramEmbeddingGenerator.Settings),
-    "hybrid" => new HybridSearch(
-        [new KeywordSearch(passages), await VectorSearch.CreateAsync(passages, TrigramEmbeddingGenerator.Settings)]),
+    "vector" => await VectorSearch.CreateAsync(passages, embeddings),
+    "hybrid" => new HybridSearch([new KeywordSearch(passages), await VectorSearch.CreateAsync(passages, embeddings)]),
     _ => null,
 };
 
@@ -60,10 +65,18 @@ static NpgsqlDataSource? OpenDatabase()
     }
 }
 
-static async Task<ISearch> CreatePostgresSearchAsync(
-    NpgsqlDataSource database, string folder, IReadOnlyList<Passage> passages)
+static LocalEmbeddingGenerator? OpenLocalModel()
 {
-    var search = new PostgresSearch(database, TrigramEmbeddingGenerator.Settings, collection: Path.GetFullPath(folder));
+    var folder = Environment.GetEnvironmentVariable("RAG_EMBEDDING_MODEL");
+    return string.IsNullOrWhiteSpace(folder) ? null : new LocalEmbeddingGenerator(folder);
+}
+
+// Each model has its own collection, because vectors of different models cannot be compared.
+static string Collection(string folder, LocalEmbeddingGenerator? localModel) =>
+    localModel is null ? Path.GetFullPath(folder) : $"{Path.GetFullPath(folder)} ({localModel.ModelId})";
+
+static async Task<ISearch> UpdateAsync(PostgresSearch search, IReadOnlyList<Passage> passages)
+{
     await search.UpdateAsync(passages);
     return search;
 }

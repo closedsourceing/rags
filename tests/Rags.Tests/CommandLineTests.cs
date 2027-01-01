@@ -113,6 +113,50 @@ public sealed class CommandLineTests : IDisposable
         Assert.DoesNotContain("secret-word", run.Errors);
     }
 
+    [Theory(DisplayName = "AC30 With a local model it finds another word with the same meaning")]
+    [InlineData("vector")]
+    [InlineData("hybrid")]
+    public async Task Local_model(string kind)
+    {
+        using var api = new MockAnthropicApi("Behind the building [1].");
+        AddParkingPage();
+
+        var before = await RunAsync(api, _folder.FullName, "car", kind);
+        _settings["RAG_EMBEDDING_MODEL"] = LocalEmbeddingTests.MockModel;
+        var after = await RunAsync(api, _folder.FullName, "car", kind);
+
+        Assert.Equal(1, before.ExitCode);
+        Assert.Equal(new Run(0, "Behind the building [1].\n\n[1] parking.md, \"Parking\"\n", ""), after);
+    }
+
+    [PostgresFact(DisplayName = "AC30 AC31 PostgreSQL keeps the embeddings of each model apart")]
+    public async Task Local_model_in_postgres()
+    {
+        using var api = new MockAnthropicApi("Behind the building [1].");
+        AddParkingPage();
+        _settings["RAG_POSTGRES"] = Environment.GetEnvironmentVariable("RAG_TEST_POSTGRES")!;
+
+        foreach (var (model, exitCode) in new[] { ("", 1), (LocalEmbeddingTests.MockModel, 0), ("", 1) })
+        {
+            _settings["RAG_EMBEDDING_MODEL"] = model;
+            var run = await RunAsync(api, _folder.FullName, "car", "postgres");
+            Assert.Equal((exitCode, ""), (run.ExitCode, run.Errors));
+        }
+    }
+
+    [Fact(DisplayName = "AC30 An unusable model stops it with a message, unless the search needs none")]
+    public async Task Unusable_model()
+    {
+        using var api = new MockAnthropicApi("Yes [1].");
+        _settings["RAG_EMBEDDING_MODEL"] = _folder.FullName;
+
+        AssertStopped(await RunAsync(api, _folder.FullName, Question, "vector"), _folder.FullName);
+        Assert.Equal(0, (await RunAsync(api, _folder.FullName, Question, "keyword")).ExitCode);
+    }
+
+        private void AddParkingPage() =>
+            File.WriteAllText(Path.Combine(_folder.FullName, "parking.md"), "# Parking\nEvery vehicle is behind the building.");
+
         private static void AssertStopped(Run run, string message)
         {
             Assert.Equal(2, run.ExitCode);
