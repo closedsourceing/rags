@@ -70,7 +70,8 @@ public static partial class MarkdownSplitter
     [GeneratedRegex(@"^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")]
     private static partial Regex Heading();
 
-    [GeneratedRegex(@"^ {0,3}(`{3,}|~{3,})(.*)$")]
+    // After ``` no other ` may follow: ```like this``` is code in one line, and opens no block.
+    [GeneratedRegex(@"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$")]
     private static partial Regex Fence();
 
     [GeneratedRegex(@"\S+")]

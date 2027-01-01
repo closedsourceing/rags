@@ -21,6 +21,14 @@ public class MarkdownSplitterTests
         Assert.Contains("# a comment", passages[0].Text);
     }
 
+    [Fact(DisplayName = "AC1 Code in one line does not hide the headings after it")]
+    public void Inline_code_opens_no_block()
+    {
+        var passages = MarkdownSplitter.Split("a.md", "# One\n```run```\n# Two\nText");
+
+        Assert.Equal(["One", "Two"], passages.Select(p => p.Heading));
+    }
+
     [Theory(DisplayName = "AC2 A long section is split into passages of at most 200 words, and no word is lost")]
     [InlineData(200, 1)]
     [InlineData(201, 2)]
