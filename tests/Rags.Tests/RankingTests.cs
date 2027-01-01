@@ -16,7 +16,7 @@ public class RankingTests
     [Fact(DisplayName = "AC12 Keyword: a rare word counts more than a common one")]
     public async Task Rare_words_count_more()
     {
-        var rare = P("z.md", "the voucher");
+        var rare = P("z.md", "a voucher");
         var rag = new KeywordRag([P("a.md", "the lamp"), P("b.md", "the chair"), rare], new ScriptedChat());
 
         Assert.Equal(["z.md", "a.md", "b.md"], (await rag.SearchAsync("the voucher")).Select(p => p.Path));
