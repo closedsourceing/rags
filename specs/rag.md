@@ -49,6 +49,7 @@ public interface ISearch
   that compares spelling, so that it runs without a second provider.
 - `README.md` and `CLAUDE.md` change with the code: a new search is added to the contract tests.
 - `src/Rags.Cli/`: `dotnet run --project src/Rags.Cli -- <folder> "<question>" [keyword|vector|hybrid]`.
+  The kind `postgres` has its own spec: [postgres.md](postgres.md).
 - `tests/Rags.Tests/`: a scripted chat client replaces the model. The tests move to the new types, and
   no check is dropped.
 - Packages: `Microsoft.Extensions.AI.Abstractions` 10.5.1 in `Rags`; `Anthropic` 13.25.0 in

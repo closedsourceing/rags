@@ -15,11 +15,12 @@ var result = await rag.AskAsync("When do I need a spec?");
 | [`KeywordSearch`](src/Rags/Keyword/KeywordSearch.cs) (default) | Shared words, rare ones count more (BM25) | Names, numbers, exact terms | Other word forms, synonyms |
 | [`VectorSearch`](src/Rags/Vector/VectorSearch.cs) | Similar embeddings | Depends on the embeddings | Depends on the embeddings |
 | [`HybridSearch`](src/Rags/Hybrid/HybridSearch.cs) | Combines the ranks of other searches | What one of them misses | What all of them miss |
+| [`PostgresSearch`](src/Rags.Postgres/PostgresSearch.cs) | Similar embeddings, kept in PostgreSQL with pgvector | Embeds only what is new or changed | Depends on the embeddings |
 
 **The built-in embeddings compare spelling, not meaning.** They find "reservation" for
 "reserving", but not "vehicle" for "car", and in general they rank worse than keywords.
 They are there so that everything runs without a second provider. For real use, give
-`VectorSearch` other `EmbeddingSettings`: an `IEmbeddingGenerator` and a minimum similarity that fits it.
+`VectorSearch` or `PostgresSearch` other `EmbeddingSettings`: an `IEmbeddingGenerator` and a minimum similarity that fits it.
 
 ## Use it
 
@@ -31,7 +32,22 @@ dotnet run --project src/Rags.Cli -- ./docs "When do I need a spec?" hybrid
 
 Model ids: <https://platform.claude.com/docs/en/about-claude/models/overview>.
 
-The result is one of three:
+### With PostgreSQL
+
+It needs the extension [pgvector](https://github.com/pgvector/pgvector). If the user of the
+database may not create extensions, an administrator runs `create extension vector;` once.
+
+```bash
+export RAG_POSTGRES="Host=localhost;Database=rags;Username=rags;Password=..."
+dotnet run --project src/Rags.Cli -- ./docs "When do I need a spec?" postgres
+```
+
+Each run brings the table `rag_passages` up to date with the folder. The full text of the
+documents is stored there. Each folder is a collection of its own, and stays until somebody deletes it.
+
+### The result
+
+It is one of three:
 
 - **Answered:** the text, with the file and heading of each passage that it cites
 - **Not found:** the search or the model found no answer. If the search finds nothing, the model is not called
@@ -54,3 +70,6 @@ The result is one of three:
 dotnet build -c Release -warnaserror
 dotnet test -c Release
 ```
+
+The tests of `PostgresSearch` are skipped unless `RAG_TEST_POSTGRES` holds a connection string.
+Use a database that may be thrown away. Checked with PostgreSQL 16 and pgvector 0.6.0.
