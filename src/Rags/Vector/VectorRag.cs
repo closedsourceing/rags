@@ -47,8 +47,8 @@ public sealed class VectorRag : SearchRag
         if (_index.Count == 0) return [];
         var wanted = (await _generator.GenerateAsync([question], cancellationToken: cancellationToken))[0].Vector;
         return Order(_index
-            .Select(e => (e.Passage, Score: Similarity(wanted.Span, e.Vector.Span)))
-            .Where(e => e.Score >= _minSimilarity));
+                .Select(e => (e.Passage, Score: Similarity(wanted.Span, e.Vector.Span)))
+                .Where(e => e.Score >= _minSimilarity));
     }
 
     private static double Similarity(ReadOnlySpan<float> a, ReadOnlySpan<float> b)

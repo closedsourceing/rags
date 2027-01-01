@@ -51,11 +51,11 @@ public abstract partial class SearchRag(IChatClient chat) : IRag
     /// <summary>Orders by score, and equal scores by path and position. Leaves out scores of 0.</summary>
     protected static IReadOnlyList<Passage> Order(IEnumerable<(Passage Passage, double Score)> scored) =>
         scored.Where(s => s.Score > 0)
-            .OrderByDescending(s => s.Score)
-            .ThenBy(s => s.Passage.Path, StringComparer.Ordinal)
-            .ThenBy(s => s.Passage.Position)
-            .Select(s => s.Passage)
-            .ToList();
+                .OrderByDescending(s => s.Score)
+                .ThenBy(s => s.Passage.Path, StringComparer.Ordinal)
+                .ThenBy(s => s.Passage.Position)
+                .Select(s => s.Passage)
+                .ToList();
 
     private static string Prompt(string question, IReadOnlyList<Passage> passages)
     {
@@ -67,11 +67,11 @@ public abstract partial class SearchRag(IChatClient chat) : IRag
     private static RagResult CheckCitations(string text, IReadOnlyList<Passage> passages)
     {
         var cited = Citation().Matches(text)
-            .SelectMany(match => match.Groups[1].Value.Split(','))
-            .Select(digits => int.TryParse(digits, out var number) ? number : 0) // too large: no such passage
-            .Distinct()
-            .Order()
-            .ToList();
+                .SelectMany(match => match.Groups[1].Value.Split(','))
+                .Select(digits => int.TryParse(digits, out var number) ? number : 0) // too large: no such passage
+                .Distinct()
+                .Order()
+                .ToList();
 
         if (cited.Count == 0 || cited.Any(number => number < 1 || number > passages.Count))
             return new RagResult.NotSupported();
