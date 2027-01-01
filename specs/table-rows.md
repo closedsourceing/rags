@@ -45,5 +45,5 @@ Table rows of other formats, a limit for weak matches in the keyword search, and
 answers as a part of this repository.
 
 ## Assumptions
-- More passages cost more for each question: about twice as much in the experiment.
+- More passages cost more for each question: about a third more in the experiment.
 - Tables with few words make many small passages. The first update of the database takes longer.
