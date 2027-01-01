@@ -1,6 +1,7 @@
 using Microsoft.Extensions.AI;
 using Rags.Hybrid;
 using Rags.Keyword;
+using Rags.Postgres;
 using Rags.Vector;
 
 namespace Rags.Tests;
@@ -14,7 +15,8 @@ public class RagContractTests
 
     private const string Question = "Can I return a lamp within 30 days, and do you ship it on Monday?";
 
-    private static readonly string[] AllKinds = ["keyword", "vector", "hybrid"];
+    private static readonly string[] AllKinds =
+        ["keyword", "vector", "hybrid", .. TestDatabase.Exists ? ["postgres"] : Array.Empty<string>()];
 
     public static TheoryData<string> Kinds => new(AllKinds);
 
@@ -23,8 +25,17 @@ public class RagContractTests
             "keyword" => new KeywordSearch(passages),
             "vector" => await VectorSearch.CreateAsync(passages, TrigramEmbeddingGenerator.Settings),
             "hybrid" => new HybridSearch([await CreateSearch("keyword", passages), await CreateSearch("vector", passages)]),
+            "postgres" => await CreatePostgresSearch(passages),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
+
+        private static async Task<ISearch> CreatePostgresSearch(IReadOnlyList<Passage> passages)
+        {
+            var search = new PostgresSearch(
+                TestDatabase.Source.Value, TrigramEmbeddingGenerator.Settings, TestDatabase.NewCollection());
+            await search.UpdateAsync(passages);
+            return search;
+        }
 
         private static async Task<IRag> CreateRag(string kind, IReadOnlyList<Passage> passages, IChatClient chat) =>
             new SearchRag(await CreateSearch(kind, passages), chat);

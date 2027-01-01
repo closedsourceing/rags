@@ -15,5 +15,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Rags/Rags.csproj" />
+    <ProjectReference Include="../../src/Rags.Postgres/Rags.Postgres.csproj" />
   </ItemGroup>
 </Project>
