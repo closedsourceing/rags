@@ -1,9 +1,7 @@
-using Microsoft.Extensions.AI;
-
 namespace Rags.Keyword;
 
 /// <summary>Ranks by the words that question and passage share (BM25). Rare words count more.</summary>
-public sealed class KeywordRag : SearchRag
+public sealed class KeywordSearch : ISearch
 {
     private const double K1 = 1.2; // how much repeating a word still helps
     private const double B = 0.75; // how much long passages are held back
@@ -12,19 +10,20 @@ public sealed class KeywordRag : SearchRag
     private readonly Dictionary<string, int> _passagesWithWord;
     private readonly double _averageLength;
 
-    public KeywordRag(IEnumerable<Passage> passages, IChatClient chat) : base(chat)
+    public KeywordSearch(IEnumerable<Passage> passages)
     {
         _index = passages.Select(CreateEntry).ToList();
         _passagesWithWord = _index.SelectMany(entry => entry.WordCounts.Keys).CountBy(word => word).ToDictionary();
         _averageLength = _index.Count == 0 ? 0 : _index.Average(entry => entry.Length);
     }
 
-    protected internal override Task<IReadOnlyList<Passage>> RankAsync(
-        string question, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Passage>> SearchAsync(string question, CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(question);
+
         var words = Words.Of(question).Distinct().ToList();
         var scored = _index.Select(entry => (entry.Passage, words.Sum(word => Score(word, entry))));
-        return Task.FromResult(Order(scored));
+        return Task.FromResult(Ranking.Order(scored));
     }
 
         private static Entry CreateEntry(Passage passage)

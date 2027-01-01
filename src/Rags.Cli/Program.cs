@@ -1,12 +1,14 @@
 using Anthropic;
 using Anthropic.Exceptions;
 using Microsoft.Extensions.AI;
+using Npgsql;
 using Rags;
 using Rags.Hybrid;
 using Rags.Keyword;
+using Rags.Postgres;
 using Rags.Vector;
 
-const string Usage = "Usage: dotnet run --project src/Rags.Cli -- <folder> \"<question>\" [keyword|vector|hybrid]";
+const string Usage = "Usage: dotnet run --project src/Rags.Cli -- <folder> \"<question>\" [keyword|vector|hybrid|postgres]";
 
 if (args.Length is < 2 or > 3) return Fail(Usage);
 var (folder, question, kind) = (args[0], args[1], args.Length == 3 ? args[2] : "keyword");
@@ -15,33 +17,56 @@ if (string.IsNullOrWhiteSpace(question)) return Fail("The question is empty.");
 var model = Environment.GetEnvironmentVariable("RAG_MODEL");
 if (string.IsNullOrWhiteSpace(model)) return Fail("Set RAG_MODEL to the id of a Claude model.");
 
+await using var database = kind == "postgres" ? OpenDatabase() : null;
+if (kind == "postgres" && database is null)
+    return Fail("Set RAG_POSTGRES to a connection string, such as Host=localhost;Database=rags;Username=rags;Password=...");
+
 try
 {
     var passages = MarkdownSplitter.ReadFolder(folder);
+    var search = database is null
+        ? await CreateSearchAsync(kind, passages)
+        : await CreatePostgresSearchAsync(database, folder, passages);
+    if (search is null) return Fail($"There is no RAG called '{kind}'. {Usage}");
+
     using var chat = new AnthropicClient().AsIChatClient(model, defaultMaxOutputTokens: 16000);
-
-    var rag = await CreateAsync(kind, passages, chat);
-    if (rag is null) return Fail($"There is no RAG called '{kind}'. {Usage}");
-
-    var result = await rag.AskAsync(question);
+    var result = await new SearchRag(search, chat).AskAsync(question);
     Console.Out.Write(Format(result));
     return result is RagResult.Answered ? 0 : 1;
 }
-catch (Exception e) when (e is IOException or UnauthorizedAccessException or AnthropicException or HttpRequestException)
+catch (Exception e) when (e is IOException or UnauthorizedAccessException or AnthropicException or HttpRequestException or NpgsqlException)
 {
     return Fail(e.Message);
 }
 
-static async Task<IRag?> CreateAsync(string kind, IReadOnlyList<Passage> passages, IChatClient chat) => kind switch
+static async Task<ISearch?> CreateSearchAsync(string kind, IReadOnlyList<Passage> passages) => kind switch
 {
-    "keyword" => new KeywordRag(passages, chat),
-    "vector" => await CreateVectorAsync(passages, chat),
-    "hybrid" => new HybridRag([new KeywordRag(passages, chat), await CreateVectorAsync(passages, chat)], chat),
+    "keyword" => new KeywordSearch(passages),
+    "vector" => await VectorSearch.CreateAsync(passages, TrigramEmbeddingGenerator.Settings),
+    "hybrid" => new HybridSearch(
+        [new KeywordSearch(passages), await VectorSearch.CreateAsync(passages, TrigramEmbeddingGenerator.Settings)]),
     _ => null,
 };
 
-static Task<VectorRag> CreateVectorAsync(IReadOnlyList<Passage> passages, IChatClient chat) =>
-    VectorRag.CreateAsync(passages, TrigramEmbeddingGenerator.Settings, chat);
+static NpgsqlDataSource? OpenDatabase()
+{
+    try
+    {
+        return NpgsqlDataSource.Create(Environment.GetEnvironmentVariable("RAG_POSTGRES") ?? "");
+    }
+    catch (ArgumentException)
+    {
+        return null; // not set, or not a connection string
+    }
+}
+
+static async Task<ISearch> CreatePostgresSearchAsync(
+    NpgsqlDataSource database, string folder, IReadOnlyList<Passage> passages)
+{
+    var search = new PostgresSearch(database, TrigramEmbeddingGenerator.Settings, collection: Path.GetFullPath(folder));
+    await search.UpdateAsync(passages);
+    return search;
+}
 
 static string Format(RagResult result) => result switch
 {
