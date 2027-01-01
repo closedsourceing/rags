@@ -23,7 +23,9 @@ try
     var rag = await CreateAsync(kind, passages, chat);
     if (rag is null) return Fail($"There is no RAG called '{kind}'. {Usage}");
 
-    return Print(await rag.AskAsync(question));
+    var result = await rag.AskAsync(question);
+    Console.Out.Write(Format(result));
+    return result is RagResult.Answered ? 0 : 1;
 }
 catch (Exception e) when (e is IOException or UnauthorizedAccessException or AnthropicException or HttpRequestException)
 {
@@ -41,33 +43,22 @@ static async Task<IRag?> CreateAsync(string kind, IReadOnlyList<Passage> passage
 static Task<VectorRag> CreateVectorAsync(IReadOnlyList<Passage> passages, IChatClient chat) =>
     VectorRag.CreateAsync(passages, TrigramEmbeddingGenerator.Settings, chat);
 
-static int Print(RagResult result)
+static string Format(RagResult result) => result switch
 {
-    switch (result)
-    {
-        case RagResult.Answered answer:
-            Console.WriteLine(answer.Text);
-            Console.WriteLine();
-            foreach (var source in answer.Sources) Console.WriteLine(Describe(source));
-            return 0;
-        case RagResult.NotFound:
-            Console.WriteLine("Not found: the documents do not hold the answer.");
-            return 1;
-        default:
-            Console.WriteLine("Not supported: the model gave no complete answer with a valid source.");
-            return 1;
-    }
-}
+    RagResult.Answered answer => $"{answer.Text}\n\n{string.Concat(answer.Sources.Select(Describe))}",
+    RagResult.NotFound => "Not found: the documents do not hold the answer.\n",
+    _ => "Not supported: the model gave no complete answer with a valid source.\n",
+};
 
 static string Describe(Source source)
 {
     var (number, passage) = source;
     var place = $"[{number}] {passage.Path}";
-    return passage.Heading == "" ? place : $"{place}, \"{passage.Heading}\"";
+    return passage.Heading == "" ? $"{place}\n" : $"{place}, \"{passage.Heading}\"\n";
 }
 
 static int Fail(string message)
 {
-    Console.Error.WriteLine(message);
+    Console.Error.Write($"{message}\n");
     return 2;
 }
