@@ -5,7 +5,7 @@ using Rags.Vector;
 
 namespace Rags.Tests;
 
-/// <summary>What every RAG promises. A new implementation is added to Kinds and Create.</summary>
+/// <summary>What every RAG promises. A new implementation is added to AllKinds and Create.</summary>
 public class RagContractTests
 {
     private static readonly Passage Returns = new("returns.md", "Returns", 0, "Customers can return a lamp within 30 days.");
@@ -14,7 +14,9 @@ public class RagContractTests
 
     private const string Question = "Can I return a lamp within 30 days, and do you ship it on Monday?";
 
-    public static TheoryData<string> Kinds => ["keyword", "vector", "hybrid"];
+    private static readonly string[] AllKinds = ["keyword", "vector", "hybrid"];
+
+    public static TheoryData<string> Kinds => new(AllKinds);
 
     private static async Task<SearchRag> Create(string kind, IReadOnlyList<Passage> passages, IChatClient chat) => kind switch
     {
@@ -104,7 +106,7 @@ public class RagContractTests
         get
         {
             var data = new TheoryData<string, string>();
-            foreach (var kind in new[] { "keyword", "vector", "hybrid" })
+            foreach (var kind in AllKinds)
                 foreach (var reply in new[] { "Within 30 days.", "", "Yes [3].", "Yes [0].", "Yes [1][3].", "Yes [99999999999]." })
                     data.Add(kind, reply);
             return data;
