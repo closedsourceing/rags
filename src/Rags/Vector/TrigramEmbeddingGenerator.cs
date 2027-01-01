@@ -8,8 +8,8 @@ namespace Rags.Vector;
 /// </summary>
 public sealed class TrigramEmbeddingGenerator : IEmbeddingGenerator<string, Embedding<float>>
 {
-    /// <summary>A minimum similarity that fits these embeddings. Chosen by hand, not measured.</summary>
-    public const double SuggestedMinSimilarity = 0.15;
+    /// <summary>These embeddings with a minimum similarity that fits them. Chosen by hand, not measured.</summary>
+    public static EmbeddingSettings Settings => new(new TrigramEmbeddingGenerator(), MinSimilarity: 0.15);
 
     private const int Dimensions = 2048;
 

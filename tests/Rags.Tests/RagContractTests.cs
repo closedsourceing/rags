@@ -21,8 +21,7 @@ public class RagContractTests
     private static async Task<SearchRag> Create(string kind, IReadOnlyList<Passage> passages, IChatClient chat) => kind switch
     {
         "keyword" => new KeywordRag(passages, chat),
-        "vector" => await VectorRag.CreateAsync(
-            passages, new TrigramEmbeddingGenerator(), TrigramEmbeddingGenerator.SuggestedMinSimilarity, chat),
+        "vector" => await VectorRag.CreateAsync(passages, TrigramEmbeddingGenerator.Settings, chat),
         "hybrid" => new HybridRag([await Create("keyword", passages, chat), await Create("vector", passages, chat)], chat),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };

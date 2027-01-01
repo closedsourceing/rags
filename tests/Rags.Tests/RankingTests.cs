@@ -11,7 +11,7 @@ public class RankingTests
     private static Passage P(string path, string text) => new(path, "", 0, text);
 
     private static Task<VectorRag> Trigrams(double minSimilarity, params Passage[] passages) =>
-        VectorRag.CreateAsync(passages, new TrigramEmbeddingGenerator(), minSimilarity, new ScriptedChat());
+        VectorRag.CreateAsync(passages, new(new TrigramEmbeddingGenerator(), minSimilarity), new ScriptedChat());
 
     [Fact(DisplayName = "AC12 Keyword: a rare word counts more than a common one")]
     public async Task Rare_words_count_more()
@@ -27,7 +27,7 @@ public class RankingTests
     {
         var passage = P("a.md", "A reservation expires after 30 minutes.");
 
-        Assert.Equal([passage], await (await Trigrams(TrigramEmbeddingGenerator.SuggestedMinSimilarity, passage)).SearchAsync("reserving"));
+        Assert.Equal([passage], await (await Trigrams(TrigramEmbeddingGenerator.Settings.MinSimilarity, passage)).SearchAsync("reserving"));
         Assert.Empty(await new KeywordRag([passage], new ScriptedChat()).SearchAsync("reserving"));
     }
 

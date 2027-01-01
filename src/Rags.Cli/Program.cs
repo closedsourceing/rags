@@ -39,7 +39,7 @@ static async Task<IRag?> CreateAsync(string kind, IReadOnlyList<Passage> passage
 };
 
 static Task<VectorRag> CreateVectorAsync(IReadOnlyList<Passage> passages, IChatClient chat) =>
-    VectorRag.CreateAsync(passages, new TrigramEmbeddingGenerator(), TrigramEmbeddingGenerator.SuggestedMinSimilarity, chat);
+    VectorRag.CreateAsync(passages, TrigramEmbeddingGenerator.Settings, chat);
 
 static int Print(RagResult result)
 {
