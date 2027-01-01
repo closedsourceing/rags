@@ -1,25 +1,24 @@
-using Microsoft.Extensions.AI;
 using Rags.Hybrid;
 using Rags.Keyword;
 using Rags.Vector;
 
 namespace Rags.Tests;
 
-/// <summary>What is special about each implementation.</summary>
+/// <summary>What is special about each search.</summary>
 public class RankingTests
 {
         private static Passage P(string path, string text) => new(path, "", 0, text);
 
-        private static Task<VectorRag> Trigrams(double minSimilarity, params Passage[] passages) =>
-            VectorRag.CreateAsync(passages, new(new TrigramEmbeddingGenerator(), minSimilarity), new ScriptedChat());
+        private static Task<VectorSearch> Trigrams(double minSimilarity, params Passage[] passages) =>
+            VectorSearch.CreateAsync(passages, new(new TrigramEmbeddingGenerator(), minSimilarity));
 
     [Fact(DisplayName = "AC12 Keyword: a rare word counts more than a common one")]
     public async Task Rare_words_count_more()
     {
         var rare = P("z.md", "a voucher");
-        var rag = new KeywordRag([P("a.md", "the lamp"), P("b.md", "the chair"), rare], new ScriptedChat());
+        var search = new KeywordSearch([P("a.md", "the lamp"), P("b.md", "the chair"), rare]);
 
-        Assert.Equal(["z.md", "a.md", "b.md"], (await rag.SearchAsync("the voucher")).Select(p => p.Path));
+        Assert.Equal(["z.md", "a.md", "b.md"], (await search.SearchAsync("the voucher")).Select(p => p.Path));
     }
 
     [Fact(DisplayName = "AC13 Vector: another form of a word is found, which keyword search misses")]
@@ -28,7 +27,7 @@ public class RankingTests
         var passage = P("a.md", "A reservation expires after 30 minutes.");
 
         Assert.Equal([passage], await (await Trigrams(TrigramEmbeddingGenerator.Settings.MinSimilarity, passage)).SearchAsync("reserving"));
-        Assert.Empty(await new KeywordRag([passage], new ScriptedChat()).SearchAsync("reserving"));
+        Assert.Empty(await new KeywordSearch([passage]).SearchAsync("reserving"));
     }
 
     [Fact(DisplayName = "AC14 Vector: a passage below the minimum similarity is not returned")]
@@ -47,14 +46,14 @@ public class RankingTests
         var both = P("z.md", "both");
         var onlyFirst = P("a.md", "one");
         var onlySecond = P("b.md", "two");
-        var rag = new HybridRag([new Fixed(onlyFirst, both), new Fixed(onlySecond, both)], new ScriptedChat());
+        var search = new HybridSearch([new Fixed(onlyFirst, both), new Fixed(onlySecond, both)]);
 
-        Assert.Equal([both, onlyFirst, onlySecond], await rag.SearchAsync("anything"));
+        Assert.Equal([both, onlyFirst, onlySecond], await search.SearchAsync("anything"));
     }
 
-    private sealed class Fixed(params Passage[] ranked) : SearchRag(new ScriptedChat())
+    private sealed class Fixed(params Passage[] ranked) : ISearch
     {
-        protected override Task<IReadOnlyList<Passage>> RankAsync(string question, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyList<Passage>> SearchAsync(string question, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Passage>>(ranked);
     }
 }
