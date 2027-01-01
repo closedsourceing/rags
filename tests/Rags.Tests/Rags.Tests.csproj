@@ -11,11 +11,15 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
   <ItemGroup>
+    <None Update="MockModel/model.onnx;MockModel/vocab.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Rags/Rags.csproj" />
     <ProjectReference Include="../../src/Rags.Cli/Rags.Cli.csproj" />
+    <ProjectReference Include="../../src/Rags.Local/Rags.Local.csproj" />
     <ProjectReference Include="../../src/Rags.Postgres/Rags.Postgres.csproj" />
   </ItemGroup>
 </Project>
