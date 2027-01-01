@@ -1,12 +1,7 @@
 # Spec: ask questions about a folder of documents
 
-Status: **draft, not approved.** The code still follows the version before this one.
-Risk: medium (document text is sent to a model provider; public types are renamed).
-
-**What is new:** searching and answering become separate parts. Today `HybridRag` needs two
-complete RAGs, each with a chat model that it never uses. New or changed: AC3, AC9, AC17,
-AC18, Design. AC10 to AC16 were chosen while building the first version, and also still
-wait for approval.
+Status: the owner approved this version, with AC1 to AC18, on 2027-01-01.
+Risk: medium (document text is sent to a model provider).
 
 ## Goal
 A developer can ask a question about a folder of Markdown files and get a short answer

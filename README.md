@@ -1,26 +1,25 @@
 # RAGs
 
 Ask a question about a folder of Markdown files, and get a short answer that names its
-sources. Several kinds of RAG (retrieval-augmented generation) share one interface, so
-that you can swap and compare them. .NET 10.
+sources. Several kinds of search share one interface, so that you can swap and compare
+them. This is called RAG (retrieval-augmented generation). .NET 10.
 
 ```csharp
-public interface IRag
-{
-    Task<RagResult> AskAsync(string question, CancellationToken cancellationToken = default);
-}
+var search = new KeywordSearch(MarkdownSplitter.ReadFolder("docs")); // any ISearch
+IRag rag = new SearchRag(search, chat);                              // any IChatClient
+var result = await rag.AskAsync("When do I need a spec?");
 ```
 
-| Implementation | How it searches | Good at | Misses |
+| `ISearch` | How it searches | Good at | Misses |
 |---|---|---|---|
-| [`KeywordRag`](src/Rags/Keyword/KeywordRag.cs) (default) | Shared words, rare ones count more (BM25) | Names, numbers, exact terms | Other word forms, synonyms |
-| [`VectorRag`](src/Rags/Vector/VectorRag.cs) | Similar embeddings | Depends on the embeddings | Depends on the embeddings |
-| [`HybridRag`](src/Rags/Hybrid/HybridRag.cs) | Combines the ranks of other searches | What one of them misses | What all of them miss |
+| [`KeywordSearch`](src/Rags/Keyword/KeywordSearch.cs) (default) | Shared words, rare ones count more (BM25) | Names, numbers, exact terms | Other word forms, synonyms |
+| [`VectorSearch`](src/Rags/Vector/VectorSearch.cs) | Similar embeddings | Depends on the embeddings | Depends on the embeddings |
+| [`HybridSearch`](src/Rags/Hybrid/HybridSearch.cs) | Combines the ranks of other searches | What one of them misses | What all of them miss |
 
 **The built-in embeddings compare spelling, not meaning.** They find "reservation" for
 "reserving", but not "vehicle" for "car", and in general they rank worse than keywords.
 They are there so that everything runs without a second provider. For real use, give
-`VectorRag` other `EmbeddingSettings`: an `IEmbeddingGenerator` and a minimum similarity that fits it.
+`VectorSearch` other `EmbeddingSettings`: an `IEmbeddingGenerator` and a minimum similarity that fits it.
 
 ## Use it
 
@@ -44,11 +43,11 @@ The result is one of three:
 - The code checks that a cited passage exists, not that it supports the sentence.
 - Answer quality with a real model: not run.
 
-## Add an implementation
+## Add a search
 
 1. Write down in [`specs/`](specs/rag.md) what it does differently, and have a person approve it.
-2. If it searches first and answers then, derive from `SearchRag` and rank the passages. You
-   get the prompt and the citation check. Otherwise implement `IRag`.
+2. Implement `ISearch`. `SearchRag` adds the prompt and the citation check. A RAG that does
+   not search first implements `IRag` instead.
 3. Add it to [`RagContractTests`](tests/Rags.Tests/RagContractTests.cs) and to the command line.
 
 ```bash

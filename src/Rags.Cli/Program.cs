@@ -18,12 +18,11 @@ if (string.IsNullOrWhiteSpace(model)) return Fail("Set RAG_MODEL to the id of a 
 try
 {
     var passages = MarkdownSplitter.ReadFolder(folder);
+    var search = await CreateSearchAsync(kind, passages);
+    if (search is null) return Fail($"There is no RAG called '{kind}'. {Usage}");
+
     using var chat = new AnthropicClient().AsIChatClient(model, defaultMaxOutputTokens: 16000);
-
-    var rag = await CreateAsync(kind, passages, chat);
-    if (rag is null) return Fail($"There is no RAG called '{kind}'. {Usage}");
-
-    var result = await rag.AskAsync(question);
+    var result = await new SearchRag(search, chat).AskAsync(question);
     Console.Out.Write(Format(result));
     return result is RagResult.Answered ? 0 : 1;
 }
@@ -32,16 +31,14 @@ catch (Exception e) when (e is IOException or UnauthorizedAccessException or Ant
     return Fail(e.Message);
 }
 
-static async Task<IRag?> CreateAsync(string kind, IReadOnlyList<Passage> passages, IChatClient chat) => kind switch
+static async Task<ISearch?> CreateSearchAsync(string kind, IReadOnlyList<Passage> passages) => kind switch
 {
-    "keyword" => new KeywordRag(passages, chat),
-    "vector" => await CreateVectorAsync(passages, chat),
-    "hybrid" => new HybridRag([new KeywordRag(passages, chat), await CreateVectorAsync(passages, chat)], chat),
+    "keyword" => new KeywordSearch(passages),
+    "vector" => await VectorSearch.CreateAsync(passages, TrigramEmbeddingGenerator.Settings),
+    "hybrid" => new HybridSearch(
+        [new KeywordSearch(passages), await VectorSearch.CreateAsync(passages, TrigramEmbeddingGenerator.Settings)]),
     _ => null,
 };
-
-static Task<VectorRag> CreateVectorAsync(IReadOnlyList<Passage> passages, IChatClient chat) =>
-    VectorRag.CreateAsync(passages, TrigramEmbeddingGenerator.Settings, chat);
 
 static string Format(RagResult result) => result switch
 {

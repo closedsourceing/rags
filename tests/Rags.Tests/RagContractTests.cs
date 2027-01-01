@@ -5,7 +5,7 @@ using Rags.Vector;
 
 namespace Rags.Tests;
 
-/// <summary>What every RAG promises. A new implementation is added to AllKinds and Create.</summary>
+/// <summary>What every search promises, and the answers made from it. A new one is added to AllKinds and CreateSearch.</summary>
 public class RagContractTests
 {
     private static readonly Passage Returns = new("returns.md", "Returns", 0, "Customers can return a lamp within 30 days.");
@@ -18,40 +18,53 @@ public class RagContractTests
 
     public static TheoryData<string> Kinds => new(AllKinds);
 
-        private static async Task<SearchRag> Create(string kind, IReadOnlyList<Passage> passages, IChatClient chat) => kind switch
+        private static async Task<ISearch> CreateSearch(string kind, IReadOnlyList<Passage> passages) => kind switch
         {
-            "keyword" => new KeywordRag(passages, chat),
-            "vector" => await VectorRag.CreateAsync(passages, TrigramEmbeddingGenerator.Settings, chat),
-            "hybrid" => new HybridRag([await Create("keyword", passages, chat), await Create("vector", passages, chat)], chat),
+            "keyword" => new KeywordSearch(passages),
+            "vector" => await VectorSearch.CreateAsync(passages, TrigramEmbeddingGenerator.Settings),
+            "hybrid" => new HybridSearch([await CreateSearch("keyword", passages), await CreateSearch("vector", passages)]),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
 
-    [Theory(DisplayName = "AC3 The best match comes first"), MemberData(nameof(Kinds))]
+        private static async Task<IRag> CreateRag(string kind, IReadOnlyList<Passage> passages, IChatClient chat) =>
+            new SearchRag(await CreateSearch(kind, passages), chat);
+
+    [Theory(DisplayName = "AC3 AC17 The best match comes first, without a chat model"), MemberData(nameof(Kinds))]
     public async Task Best_match_first(string kind)
     {
-        var rag = await Create(kind, [Shipping, Returns], new ScriptedChat());
+        var search = await CreateSearch(kind, [Shipping, Returns]);
 
-        Assert.Equal(Returns, (await rag.SearchAsync(Question))[0]);
+        Assert.Equal([Returns, Shipping], await search.SearchAsync(Question));
     }
 
-    [Theory(DisplayName = "AC3 At most 5 passages, and equal scores are ordered by path, then position"), MemberData(nameof(Kinds))]
-    public async Task At_most_five_in_a_fixed_order(string kind)
+    [Theory(DisplayName = "AC3 All matches are returned, equal scores by path, then position, and the model gets 5"), MemberData(nameof(Kinds))]
+    public async Task All_matches_in_a_fixed_order(string kind)
     {
         Passage P(string path, int position) => new(path, "Lamp", position, "A lamp.");
-        var rag = await Create(kind, [P("b.md", 1), P("c.md", 0), P("b.md", 0), P("a.md", 2), P("a.md", 10), P("c.md", 1)],
-            new ScriptedChat());
+        Passage[] passages = [P("b.md", 1), P("c.md", 0), P("b.md", 0), P("a.md", 2), P("a.md", 10), P("c.md", 1)];
+        var chat = new ScriptedChat("A lamp [5].");
 
-        Assert.Equal([P("a.md", 2), P("a.md", 10), P("b.md", 0), P("b.md", 1), P("c.md", 0)], await rag.SearchAsync("lamp"));
+        Assert.Equal(
+            [P("a.md", 2), P("a.md", 10), P("b.md", 0), P("b.md", 1), P("c.md", 0), P("c.md", 1)],
+            await (await CreateSearch(kind, passages)).SearchAsync("lamp"));
+
+        var answer = Assert.IsType<RagResult.Answered>(await (await CreateRag(kind, passages, chat)).AskAsync("lamp"));
+        Assert.Equal([new Source(5, P("c.md", 0))], answer.Sources);
+        var prompt = Assert.Single(chat.Calls)[1].Text;
+        Assert.Contains("Passage [5]", prompt);
+        Assert.DoesNotContain("Passage [6]", prompt);
     }
 
     [Theory(DisplayName = "AC4 AC5 Nothing in common: not found, and the model is not called"), MemberData(nameof(Kinds))]
     public async Task Nothing_in_common(string kind)
     {
         var chat = new ScriptedChat("Made up [1]");
-        var rag = await Create(kind, Shop, chat);
 
-        Assert.Empty(await rag.SearchAsync("quixotic jazz?"));
-        Assert.IsType<RagResult.NotFound>(await rag.AskAsync("quixotic jazz?"));
+        foreach (var question in new[] { "quixotic jazz?", "???" })
+        {
+            Assert.Empty(await (await CreateSearch(kind, Shop)).SearchAsync(question));
+            Assert.IsType<RagResult.NotFound>(await (await CreateRag(kind, Shop, chat)).AskAsync(question));
+        }
         Assert.Empty(chat.Calls);
     }
 
@@ -59,7 +72,7 @@ public class RagContractTests
     public async Task No_documents(string kind)
     {
         var chat = new ScriptedChat("Made up [1]");
-        var rag = await Create(kind, [], chat);
+        var rag = await CreateRag(kind, [], chat);
 
         Assert.IsType<RagResult.NotFound>(await rag.AskAsync("lamp"));
         Assert.Empty(chat.Calls);
@@ -70,7 +83,7 @@ public class RagContractTests
     {
         var secret = new Passage("secret.md", "Zzz", 0, "Xylophon qqq.");
         var chat = new ScriptedChat("30 days [1]");
-        var rag = await Create(kind, [.. Shop, secret], chat);
+        var rag = await CreateRag(kind, [.. Shop, secret], chat);
 
         await rag.AskAsync(Question);
 
@@ -92,7 +105,7 @@ public class RagContractTests
     [Theory(DisplayName = "AC7 An answer lists each cited passage once"), MemberData(nameof(Kinds))]
     public async Task Lists_sources(string kind)
     {
-        var rag = await Create(kind, Shop, new ScriptedChat("Monday [2]. Within 30 days [1, 2]."));
+        var rag = await CreateRag(kind, Shop, new ScriptedChat("Monday [2]. Within 30 days [1, 2]."));
 
         var answer = Assert.IsType<RagResult.Answered>(await rag.AskAsync(Question));
 
@@ -115,7 +128,7 @@ public class RagContractTests
     [Theory(DisplayName = "AC8 No citation, or one that was not sent, is not supported"), MemberData(nameof(BadReplies))]
     public async Task Bad_citations(string kind, string reply)
     {
-        var rag = await Create(kind, Shop, new ScriptedChat(reply));
+        var rag = await CreateRag(kind, Shop, new ScriptedChat(reply));
 
         Assert.IsType<RagResult.NotSupported>(await rag.AskAsync(Question));
     }
@@ -123,15 +136,17 @@ public class RagContractTests
     [Theory(DisplayName = "AC9 An empty question is an error"), MemberData(nameof(Kinds))]
     public async Task Empty_question(string kind)
     {
-        IRag rag = await Create(kind, Shop, new ScriptedChat());
+        var search = await CreateSearch(kind, Shop);
+        var rag = await CreateRag(kind, Shop, new ScriptedChat());
 
+        await Assert.ThrowsAsync<ArgumentException>(() => search.SearchAsync("  "));
         await Assert.ThrowsAsync<ArgumentException>(() => rag.AskAsync("  "));
     }
 
     [Theory(DisplayName = "AC10 The model finds no answer in the passages: not found"), MemberData(nameof(Kinds))]
     public async Task Model_finds_nothing(string kind)
     {
-        var rag = await Create(kind, Shop, new ScriptedChat("NOT_FOUND\n"));
+        var rag = await CreateRag(kind, Shop, new ScriptedChat("NOT_FOUND\n"));
 
         Assert.IsType<RagResult.NotFound>(await rag.AskAsync("lamp"));
     }
@@ -141,7 +156,7 @@ public class RagContractTests
     {
         foreach (var finish in new[] { ChatFinishReason.Length, ChatFinishReason.ContentFilter })
         {
-            var rag = await Create(kind, Shop, new ScriptedChat("Within 30 days [1], but", finish));
+            var rag = await CreateRag(kind, Shop, new ScriptedChat("Within 30 days [1], but", finish));
             Assert.IsType<RagResult.NotSupported>(await rag.AskAsync("lamp"));
         }
     }
