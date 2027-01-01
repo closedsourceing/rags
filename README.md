@@ -20,7 +20,7 @@ public interface IRag
 **The built-in embeddings compare spelling, not meaning.** They find "reservation" for
 "reserving", but not "vehicle" for "car", and in general they rank worse than keywords.
 They are there so that everything runs without a second provider. For real use, give
-`VectorRag` another `IEmbeddingGenerator` and a minimum similarity that fits it.
+`VectorRag` other `EmbeddingSettings`: an `IEmbeddingGenerator` and a minimum similarity that fits it.
 
 ## Use it
 

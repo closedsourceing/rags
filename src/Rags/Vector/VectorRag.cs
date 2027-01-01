@@ -5,62 +5,55 @@ namespace Rags.Vector;
 /// <summary>Ranks by the similarity of embeddings. What "similar" means depends on the generator.</summary>
 public sealed class VectorRag : SearchRag
 {
-    private readonly IEmbeddingGenerator<string, Embedding<float>> _generator;
     private readonly IReadOnlyList<(Passage Passage, ReadOnlyMemory<float> Vector)> _index;
-    private readonly double _minSimilarity;
+    private readonly EmbeddingSettings _embeddings;
 
     private VectorRag(
-        IReadOnlyList<(Passage, ReadOnlyMemory<float>)> index,
-        IEmbeddingGenerator<string, Embedding<float>> generator,
-        double minSimilarity,
-        IChatClient chat) : base(chat)
+        IReadOnlyList<(Passage, ReadOnlyMemory<float>)> index, EmbeddingSettings embeddings, IChatClient chat) : base(chat)
     {
         _index = index;
-        _generator = generator;
-        _minSimilarity = minSimilarity;
+        _embeddings = embeddings;
     }
 
-    /// <param name="minSimilarity">Between 0 and 1. The right value depends on the generator.</param>
     public static async Task<VectorRag> CreateAsync(
         IReadOnlyList<Passage> passages,
-        IEmbeddingGenerator<string, Embedding<float>> generator,
-        double minSimilarity,
+        EmbeddingSettings embeddings,
         IChatClient chat,
         CancellationToken cancellationToken = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(minSimilarity);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(minSimilarity, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(embeddings.MinSimilarity);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(embeddings.MinSimilarity, 1);
 
         var index = new List<(Passage, ReadOnlyMemory<float>)>();
         if (passages.Count > 0)
         {
-            var vectors = await generator.GenerateAsync(
+            var vectors = await embeddings.Generator.GenerateAsync(
                 passages.Select(p => p.SearchText), cancellationToken: cancellationToken);
             index.AddRange(passages.Zip(vectors, (p, v) => (p, v.Vector)));
         }
-        return new VectorRag(index, generator, minSimilarity, chat);
+        return new VectorRag(index, embeddings, chat);
     }
 
     protected internal override async Task<IReadOnlyList<Passage>> RankAsync(
         string question, CancellationToken cancellationToken)
     {
         if (_index.Count == 0) return [];
-        var wanted = (await _generator.GenerateAsync([question], cancellationToken: cancellationToken))[0].Vector;
+        var wanted = (await _embeddings.Generator.GenerateAsync([question], cancellationToken: cancellationToken))[0].Vector;
         return Order(_index
             .Select(e => (e.Passage, Score: Similarity(wanted.Span, e.Vector.Span)))
-            .Where(e => e.Score >= _minSimilarity));
+            .Where(e => e.Score >= _embeddings.MinSimilarity));
     }
 
-    private static double Similarity(ReadOnlySpan<float> a, ReadOnlySpan<float> b)
-    {
-        if (a.Length != b.Length) throw new ArgumentException("The embeddings have different lengths.");
-        double dot = 0, lengthA = 0, lengthB = 0;
-        for (var i = 0; i < a.Length; i++)
+        private static double Similarity(ReadOnlySpan<float> a, ReadOnlySpan<float> b)
         {
-            dot += (double)a[i] * b[i];
-            lengthA += (double)a[i] * a[i];
-            lengthB += (double)b[i] * b[i];
+            if (a.Length != b.Length) throw new ArgumentException("The embeddings have different lengths.");
+            double dot = 0, lengthA = 0, lengthB = 0;
+            for (var i = 0; i < a.Length; i++)
+            {
+                dot += (double)a[i] * b[i];
+                lengthA += (double)a[i] * a[i];
+                lengthB += (double)b[i] * b[i];
+            }
+            return lengthA == 0 || lengthB == 0 ? 0 : dot / Math.Sqrt(lengthA * lengthB);
         }
-        return lengthA == 0 || lengthB == 0 ? 0 : dot / Math.Sqrt(lengthA * lengthB);
-    }
 }

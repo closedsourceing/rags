@@ -20,41 +20,45 @@ try
     var passages = MarkdownSplitter.ReadFolder(folder);
     using var chat = new AnthropicClient().AsIChatClient(model, defaultMaxOutputTokens: 16000);
 
-    IRag? rag = kind switch
-    {
-        "keyword" => new KeywordRag(passages, chat),
-        "vector" => await Vector(passages, chat),
-        "hybrid" => new HybridRag([new KeywordRag(passages, chat), await Vector(passages, chat)], chat),
-        _ => null,
-    };
+    var rag = await CreateAsync(kind, passages, chat);
     if (rag is null) return Fail($"There is no RAG called '{kind}'. {Usage}");
 
-    switch (await rag.AskAsync(question))
-    {
-        case RagResult.Answered answer:
-            Console.WriteLine(answer.Text);
-            Console.WriteLine();
-            foreach (var (number, passage) in answer.Sources)
-                Console.WriteLine($"[{number}] {passage.Path}{(passage.Heading == "" ? "" : $", \"{passage.Heading}\"")}");
-            return 0;
-        case RagResult.NotFound:
-            Console.WriteLine("Not found: the documents do not hold the answer.");
-            return 1;
-        default:
-            Console.WriteLine("Not supported: the model gave no complete answer with a valid source.");
-            return 1;
-    }
+    var result = await rag.AskAsync(question);
+    Console.Out.Write(Format(result));
+    return result is RagResult.Answered ? 0 : 1;
 }
 catch (Exception e) when (e is IOException or UnauthorizedAccessException or AnthropicException or HttpRequestException)
 {
     return Fail(e.Message);
 }
 
-static Task<VectorRag> Vector(IReadOnlyList<Passage> passages, IChatClient chat) =>
-    VectorRag.CreateAsync(passages, new TrigramEmbeddingGenerator(), TrigramEmbeddingGenerator.SuggestedMinSimilarity, chat);
+static async Task<IRag?> CreateAsync(string kind, IReadOnlyList<Passage> passages, IChatClient chat) => kind switch
+{
+    "keyword" => new KeywordRag(passages, chat),
+    "vector" => await CreateVectorAsync(passages, chat),
+    "hybrid" => new HybridRag([new KeywordRag(passages, chat), await CreateVectorAsync(passages, chat)], chat),
+    _ => null,
+};
+
+static Task<VectorRag> CreateVectorAsync(IReadOnlyList<Passage> passages, IChatClient chat) =>
+    VectorRag.CreateAsync(passages, TrigramEmbeddingGenerator.Settings, chat);
+
+static string Format(RagResult result) => result switch
+{
+    RagResult.Answered answer => $"{answer.Text}\n\n{string.Concat(answer.Sources.Select(Describe))}",
+    RagResult.NotFound => "Not found: the documents do not hold the answer.\n",
+    _ => "Not supported: the model gave no complete answer with a valid source.\n",
+};
+
+static string Describe(Source source)
+{
+    var (number, passage) = source;
+    var place = $"[{number}] {passage.Path}";
+    return passage.Heading == "" ? $"{place}\n" : $"{place}, \"{passage.Heading}\"\n";
+}
 
 static int Fail(string message)
 {
-    Console.Error.WriteLine(message);
+    Console.Error.Write($"{message}\n");
     return 2;
 }
