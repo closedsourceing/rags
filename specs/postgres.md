@@ -1,7 +1,7 @@
 # Spec: keep the passages in PostgreSQL with pgvector
 
-Status: the owner chose PostgreSQL with pgvector on 2027-01-01. The details below were
-written while building and wait for review. Risk: medium (document text is stored in a database).
+Status: the owner approved this version, with AC19 to AC24, on 2027-01-01.
+Risk: medium (document text is stored in a database).
 
 ## Goal
 The passages and their embeddings stay in a database between runs, so that only new and
