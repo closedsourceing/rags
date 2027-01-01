@@ -1,6 +1,7 @@
 using Anthropic;
 using Anthropic.Exceptions;
 using Microsoft.Extensions.AI;
+using Microsoft.ML.OnnxRuntime;
 using Npgsql;
 using Rags;
 using Rags.Hybrid;
@@ -68,7 +69,12 @@ static NpgsqlDataSource? OpenDatabase()
 static LocalEmbeddingGenerator? OpenLocalModel()
 {
     var folder = Environment.GetEnvironmentVariable("RAG_EMBEDDING_MODEL");
-    return string.IsNullOrWhiteSpace(folder) ? null : new LocalEmbeddingGenerator(folder);
+    if (string.IsNullOrWhiteSpace(folder)) return null;
+
+    // On some machines the library warns about hardware that we do not use. Only errors are for the user.
+    var onlyErrors = new EnvironmentCreationOptions { logId = "rags", logLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR };
+    OrtEnv.CreateInstanceWithOptions(ref onlyErrors);
+    return new LocalEmbeddingGenerator(folder);
 }
 
 // Each model has its own collection, because vectors of different models cannot be compared.
