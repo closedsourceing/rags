@@ -24,28 +24,19 @@ public static partial class MarkdownSplitter
         var passages = new List<Passage>();
         var heading = "";
         var section = new List<string>();
-        string? fence = null;
+        string? openFence = null;
 
         foreach (var line in markdown.ReplaceLineEndings("\n").Split('\n'))
         {
             // A line with # inside a code block is code, not a heading.
-            var marker = Fence().Match(line);
-            if (fence is null && marker.Success)
-                fence = marker.Groups[1].Value;
-            else if (fence is not null && marker.Success && marker.Groups[2].Value.Trim() == ""
-                     && marker.Groups[1].Value.StartsWith(fence, StringComparison.Ordinal))
-                fence = null;
-
-            var match = Heading().Match(line);
-            if (fence is null && match.Success)
+            if (openFence is null && Heading().Match(line) is { Success: true } match)
             {
                 AddSection();
                 heading = match.Groups[1].Value;
+                continue;
             }
-            else
-            {
-                section.Add(line);
-            }
+            openFence = FenceAfter(line, openFence);
+            section.Add(line);
         }
         AddSection();
         return passages;
@@ -60,6 +51,20 @@ public static partial class MarkdownSplitter
                 passages.Add(new Passage(path, heading, passages.Count, text[words[0].Index..end]));
             }
         }
+    }
+
+    /// <summary>The marker of the code block that is open after this line, or null.</summary>
+    private static string? FenceAfter(string line, string? openFence)
+    {
+        var fence = Fence().Match(line);
+        if (!fence.Success) return openFence;
+
+        var marker = fence.Groups[1].Value;
+        if (openFence is null) return marker;
+
+        var closes = marker.StartsWith(openFence, StringComparison.Ordinal)
+            && string.IsNullOrWhiteSpace(fence.Groups[2].Value);
+        return closes ? null : openFence;
     }
 
     [GeneratedRegex(@"^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")]
